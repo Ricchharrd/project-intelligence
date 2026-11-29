@@ -89,6 +89,12 @@ class ContextTests(unittest.TestCase):
                 self.assertFalse(app.exception)
                 self.assertTrue(any('https://www.uab.gov.tr/' in e.proto.body for e in app.get('html')))
                 self.assertTrue(any('news-badge--material">중요' in e.proto.body for e in app.get('html')))
+                cards = "".join(e.proto.body for e in app.get('html'))
+                self.assertIn('class="news-group-title">공항', cards)
+                self.assertIn('class="news-region">동남아시아</span><span class="news-product">공항', cards)
+                self.assertIn('필리핀 · 수빅 공항', cards)
+                self.assertNotIn('친체로 공항', cards)
+                self.assertNotIn('엘도라도 공항', cards)
                 options = app.button_group(key='project_filter').options
                 self.assertTrue(options[0].startswith('도로·교량 | '))
                 self.assertTrue(any(option.startswith('병원 | 캐나다') for option in options))

@@ -81,7 +81,10 @@ class DeploymentTests(unittest.TestCase):
     def test_storage_and_duplicate(self):
         with TemporaryDirectory() as folder:
             engine, _ = create_database(f"sqlite:///{Path(folder) / 'test.db'}")
-            self.assertEqual(len(projects_frame(engine)), 17)
+            portfolio = projects_frame(engine)
+            self.assertEqual(set(portfolio.loc[portfolio.active == 0, "id"]), {1006, 1015})
+            subic = portfolio.loc[portfolio.name == "수빅 공항"].iloc[0]
+            self.assertEqual((subic.country, subic.active, subic.news_count), ("필리핀", 1, 1))
             row = news_frame(engine).iloc[0].to_dict()
             for key in ['id', 'project_name', 'country']:
                 row.pop(key)
@@ -117,7 +120,8 @@ class DeploymentTests(unittest.TestCase):
             self.assertIn('토큰이 소모되니', next(b for b in app.button if b.label == '업데이트').proto.help)
             self.assertFalse(any('판단 맥락과 원문' in e.label for e in app.expander))
             self.assertEqual(len(app.sidebar.date_input), 0)
-            stored = visible_news(news_frame(engine))
+            active = projects_frame(engine).query("active == 1")
+            stored = visible_news(news_frame(engine)).query("project_id in @active.id")
             expected = stored[stored['severity'].isin(['Critical', 'Material'])]
             headlines = "".join(e.proto.body for e in app.get("html"))
             self.assertTrue(all(title in headlines for title in expected['title']))
@@ -153,10 +157,10 @@ class DeploymentTests(unittest.TestCase):
             clock = datetime(2026, 9, 28, 0, 0, tzinfo=KST)
             with patch('update_jobs.update_project', return_value='새 기사 없음') as update:
                 self.assertEqual(run_daily(engine, 'unused', 'unused', clock), 0)
-                self.assertEqual(update.call_count, 17)
+                self.assertEqual(update.call_count, 16)
                 self.assertEqual(update.call_args.args[-1], date(2026, 9, 27))
                 run_daily(engine, 'unused', 'unused', clock)
-                self.assertEqual(update.call_count, 17)
+                self.assertEqual(update.call_count, 16)
             engine.dispose()
 
     def test_dashboard_update_and_plain_text(self):
