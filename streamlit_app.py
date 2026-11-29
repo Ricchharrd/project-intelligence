@@ -71,12 +71,10 @@ st.markdown("""
         gap:.65rem; align-items:start; }
     .news-card { min-width:0; padding:.8rem .95rem; background:#fff; border:1px solid #dce4ed;
         border-radius:9px; overflow-wrap:anywhere; }
-    .news-project { display:flex; flex-wrap:wrap; gap:.2rem .4rem; align-items:center;
-        color:#214c75; font-size:.82rem; font-weight:750; margin-bottom:.35rem; }
-    .news-region, .news-product { border-radius:4px; padding:.08rem .32rem; font-size:.73rem; }
-    .news-region { background:#e9eff5; color:#354d64; }
-    .news-product { background:#deefe9; color:#1e5a45; }
-    .news-card h3 { padding:0; margin:0 0 .3rem; line-height:1.35 !important; font-size:1rem !important; }
+    .news-project-group { min-width:0; display:grid; gap:.45rem; }
+    .news-project-group h4 { color:#214c75; font-size:.86rem; font-weight:750;
+        padding:.35rem .55rem; margin:0; background:#e9eff5; border-radius:6px; overflow-wrap:anywhere; }
+    .news-card h5 { padding:0; margin:0 0 .3rem; line-height:1.35; font-size:1rem; font-weight:650; }
     .news-badges { display:inline-flex; gap:.3rem; flex-wrap:wrap; vertical-align:middle; margin-inline-start:.35rem; }
     .news-badge { display:inline-block; border-radius:5px; padding:.12rem .38rem;
         background:#e4eefb; color:#234f7e; font-size:.72rem; font-weight:750; white-space:nowrap; }
@@ -159,9 +157,7 @@ def header(title: str, subtitle: str) -> None:
     st.caption(subtitle)
 
 
-def news_card_html(row, product) -> str:
-    project = escape(f"{clean(row['country'])} · {clean(row['project_name'])}")
-    region = escape(PROJECT_REGIONS.get(row["country"], "기타 권역"))
+def news_card_html(row) -> str:
     title = escape(clean(row["title"]))
     summary = escape(clean(row["summary"]))
     url = str(row.get('source_url') or '')
@@ -183,14 +179,18 @@ def news_card_html(row, product) -> str:
     context = escape(clean(row.get("context", "")))
     source_type = escape(clean(row.get("source_type", "")))
     return (
-        f'<article class="news-card"><div class="news-project">'
-        f'<span class="news-region">{region}</span><span class="news-product">{escape(product)}</span>'
-        f'<span>{project}</span></div>'
-        f'<h3>{title} {badges}</h3><p>{summary}</p>'
+        f'<article class="news-card"><h5>{title} {badges}</h5><p>{summary}</p>'
         f'<div class="news-meta"><span>{metadata}</span><span>{source}</span></div>'
         f'<details><summary>상세</summary><p>{source_type} · {review}</p>'
         f'{f"<p>{context}</p>" if context else ""}</details></article>'
     )
+
+
+def project_news_html(project_id, label, cards) -> str:
+    heading_id = f"project-news-{project_id}"
+    return (f'<section class="news-project-group" aria-labelledby="{heading_id}">'
+            f'<h4 id="{heading_id}">{escape(clean(label))}</h4>'
+            f'{"".join(cards)}</section>')
 
 
 @st.fragment(run_every=60)
@@ -232,12 +232,6 @@ PRODUCT_KEYWORDS = {
     "공항": ("공항", "airport"),
     "병원": ("병원", "hospital", "health centre", "health center"),
     "에너지": ("발전", "에너지", "hydro", "energy"),
-}
-PROJECT_REGIONS = {
-    "베트남": "동남아시아", "인도네시아": "동남아시아", "필리핀": "동남아시아",
-    "일본": "동아시아", "뉴질랜드": "오세아니아", "캐나다": "북미",
-    "체코": "유럽", "튀르키예": "유라시아", "이집트": "북아프리카",
-    "페루": "중남미", "콜롬비아": "중남미",
 }
 DEFAULT_PRODUCT_ORDER = ("철도·메트로", "공항", "병원", "도로·교량", "에너지")
 PRODUCT_ORDER_PARAM = "product_order"
@@ -400,15 +394,15 @@ if page == "대시보드":
     if articles.empty:
         st.info("등록된 주요 업데이트가 없습니다." if not selected_ids else "선택한 사업에 등록된 기사가 없습니다.")
     else:
-        groups = {product: [] for product in product_order}
+        groups = {product: {} for product in product_order}
         for _, item in articles.iterrows():
-            product = products[int(item["project_id"])]
-            groups[product].append(news_card_html(item, product))
+            project_id = int(item["project_id"])
+            groups[products[project_id]].setdefault(project_id, []).append(news_card_html(item))
         st.html("".join(
             f'<section class="news-group" aria-label="{escape(product)}">'
             f'<h3 class="news-group-title">{escape(product)}</h3>'
-            f'<div class="news-grid">{"".join(cards)}</div></section>'
-            for product, cards in groups.items() if cards
+            f'<div class="news-grid">{"".join(project_news_html(pid, labels[pid], cards) for pid, cards in projects_in_group.items())}</div></section>'
+            for product, projects_in_group in groups.items() if projects_in_group
         ))
     if selected_ids:
         render_political_calendar(tuple(sorted(calendar_projects['country'].unique())))

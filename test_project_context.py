@@ -7,7 +7,7 @@ from types import SimpleNamespace
 import json
 from sqlalchemy import text
 from streamlit.testing.v1 import AppTest
-from storage import create_database, projects_frame, news_frame
+from storage import create_database, projects_frame, news_frame, save_news
 from project_scope import migrate_moravia, MORAVIA_NAME, visible_news, validate_scope, scope_instructions
 from political_events import countdown, events_for_countries, load_events
 
@@ -80,6 +80,9 @@ class ContextTests(unittest.TestCase):
         import streamlit as st
         with TemporaryDirectory() as d:
             engine,_=create_database(f'sqlite:///{Path(d)/"ui.sqlite"}')
+            crossing_fixture = news_frame(engine).query("project_id == 1013").iloc[0]
+            values = crossing_fixture.drop(["id", "project_name", "country"]).to_dict()
+            save_news(engine, values | {"title": "Waitematā 공식 발표", "source_url": "https://example.org/crossing"})
             with patch('storage.create_database',return_value=(engine,True)):
                 st.cache_resource.clear()
                 app=AppTest.from_file(str(Path(__file__).with_name('streamlit_app.py')))
@@ -91,8 +94,9 @@ class ContextTests(unittest.TestCase):
                 self.assertTrue(any('news-badge--material">중요' in e.proto.body for e in app.get('html')))
                 cards = "".join(e.proto.body for e in app.get('html'))
                 self.assertIn('class="news-group-title">공항', cards)
-                self.assertIn('class="news-region">동남아시아</span><span class="news-product">공항', cards)
-                self.assertIn('필리핀 · 수빅 공항', cards)
+                self.assertNotIn('class="news-region"', cards)
+                self.assertNotIn('class="news-product"', cards)
+                self.assertIn('>필리핀 · 수빅 공항</h4>', cards)
                 self.assertNotIn('친체로 공항', cards)
                 self.assertNotIn('엘도라도 공항', cards)
                 options = app.button_group(key='project_filter').options
@@ -113,6 +117,10 @@ class ContextTests(unittest.TestCase):
                 app.session_state['project_filter']=[1012,1013]
                 app.run(timeout=30)
                 self.assertFalse(app.exception)
+                selected_cards = "".join(e.proto.body for e in app.get('html'))
+                crossing = selected_cards.split('aria-labelledby="project-news-1013">', 1)[1].split('</section>', 1)[0]
+                self.assertEqual(crossing.count('<h4'), 1)
+                self.assertGreaterEqual(crossing.count('<article class="news-card">'), 2)
                 self.assertEqual(sum(m.value.startswith('**뉴질랜드 · 총선') for m in app.markdown),1)
                 self.assertFalse(any('체코 · 지방의회' in m.value for m in app.markdown))
                 next(b for b in app.sidebar.button if b.label=='정치 대시보드').click().run(timeout=30)
