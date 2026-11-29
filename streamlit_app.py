@@ -70,6 +70,12 @@ st.markdown("""
         border-radius:9px; overflow-wrap:anywhere; }
     .news-project { color:#214c75; font-size:.82rem; font-weight:750; margin-bottom:.28rem; }
     .news-card h3 { padding:0; margin:0 0 .3rem; line-height:1.35 !important; font-size:1rem !important; }
+    .news-badges { display:inline-flex; gap:.3rem; flex-wrap:wrap; vertical-align:middle; margin-inline-start:.35rem; }
+    .news-badge { display:inline-block; border-radius:5px; padding:.12rem .38rem;
+        background:#e4eefb; color:#234f7e; font-size:.72rem; font-weight:750; white-space:nowrap; }
+    .news-badge--material { background:#fff1cd; color:#6b4400; }
+    .news-badge--critical { background:#ffe4e5; color:#8a1e2b; }
+    .news-badge--watch { background:#eef1f5; color:#435164; }
     .news-card p { margin:0 0 .4rem; font-size:.88rem; line-height:1.45; color:#384858; }
     .news-meta { font-size:.76rem; color:#506176; display:flex; flex-wrap:wrap; gap:.2rem .5rem; }
     .news-card details { font-size:.8rem; color:#384858; margin-top:.4rem; }
@@ -161,12 +167,16 @@ def news_card_html(row) -> str:
     quality = {"High": "높음", "Medium": "보통", "Low": "낮음"}.get(row["source_quality"], row["source_quality"])
     severity = {"Critical": "긴급", "Material": "중요", "Watch": "참고"}.get(row["severity"], row["severity"])
     review = "확인 전" if not row.get("verified_at") else "확인됨"
-    metadata = escape(f"{row['published_at']} · {clean(row['topic'])} · {severity} · 출처 신뢰도 {quality}")
+    metadata = escape(f"{row['published_at']} · 출처 신뢰도 {quality}")
+    topic = escape(clean(row["topic"]))
+    severity_class = {"Material": "material", "Critical": "critical"}.get(row["severity"], "watch")
+    badges = (f'<span class="news-badges"><span class="news-badge">{topic}</span>'
+              f'<span class="news-badge news-badge--{severity_class}">{escape(severity)}</span></span>')
     context = escape(clean(row.get("context", "")))
     source_type = escape(clean(row.get("source_type", "")))
     return (
         f'<article class="news-card"><div class="news-project">{project}</div>'
-        f'<h3>{title}</h3><p>{summary}</p>'
+        f'<h3>{title} {badges}</h3><p>{summary}</p>'
         f'<div class="news-meta"><span>{metadata}</span><span>{source}</span></div>'
         f'<details><summary>상세</summary><p>{source_type} · {review}</p>'
         f'{f"<p>{context}</p>" if context else ""}</details></article>'
@@ -176,7 +186,7 @@ def news_card_html(row) -> str:
 @st.fragment(run_every=60)
 def render_political_calendar(countries):
     st.subheader('국가별 정치 일정')
-    st.caption('선택한 사업의 국가 기준 · D-day는 한국시간 날짜 기준 · 공식 일정 변경은 별도 확인이 필요합니다.')
+    st.caption('D-day는 한국시간 기준')
     events = events_for_countries(countries)
     dated = [event for event in events if event['date']]
     for event in dated[:3]:
@@ -190,9 +200,10 @@ def render_political_calendar(countries):
                 if event['date']:
                     end = event.get('end_date')
                     st.caption('일정: ' + event['date'] + (f' ~ {end}' if end else '')
-                               + (' · 법정 예정일' if event['status'] == 'scheduled' else ' · 공식 발표'))
+                               + (' · 예정일' if event['status'] == 'scheduled' else ' · 공식 발표'))
                 st.text(event['description'])
-                st.caption(event['note'])
+                if event['note']:
+                    st.caption(event['note'])
                 if event['source_url']:
                     st.link_button(f"출처: {event['source_name']}", event['source_url'])
                 st.caption('자료 확인일: ' + (event['checked_at'] or '확인 필요'))
@@ -205,10 +216,30 @@ def clear_project_filter():
     st.session_state.pop("confirm_update", None)
 
 
+PRODUCT_KEYWORDS = {
+    "도로·교량": ("도로", "교량", "corridor", "harbour crossing", "river road", "motorway", "highway"),
+    "철도·메트로": ("철도", "메트로", "rail", "mrt"),
+    "공항": ("공항", "airport"),
+    "병원": ("병원", "hospital", "health centre", "health center"),
+    "에너지": ("발전", "에너지", "hydro", "energy"),
+}
+
+
+def project_product(name):
+    name = name.casefold()
+    for product, keywords in PRODUCT_KEYWORDS.items():
+        if any(word in name for word in keywords):
+            return product
+    return "기타"
+
+
 if page == "대시보드":
     st.title("대시보드")
     active = projects[projects["active"] == 1]
     labels = {int(r['id']): f"{r['country']} · {r['name']}" for _, r in active.iterrows()}
+    products = {int(r['id']): project_product(r['name']) for _, r in active.iterrows()}
+    product_order = (*PRODUCT_KEYWORDS, "기타")
+    ordered_ids = sorted(labels, key=lambda pid: (product_order.index(products[pid]), labels[pid].casefold()))
     if "project_filter" in st.session_state:
         valid = [pid for pid in st.session_state["project_filter"] if pid in labels]
         if valid != st.session_state["project_filter"]:
@@ -217,8 +248,8 @@ if page == "대시보드":
     left, quality_column, right = st.columns([2, 1, 1], vertical_alignment="center", gap="small")
     with left.popover(f"사업 선택 · {selection_count}개" if selection_count else f"사업 선택 · 전체 {len(labels)}개", width="stretch"):
         st.button("전체 주요 업데이트", on_click=clear_project_filter)
-        selected_ids = st.pills("사업 선택", list(labels), selection_mode="multi",
-                                format_func=lambda pid: labels[pid], key="project_filter",
+        selected_ids = st.pills("사업 선택", ordered_ids, selection_mode="multi",
+                                format_func=lambda pid: f"{products[pid]} | {labels[pid]}", key="project_filter",
                                 label_visibility="collapsed")
     quality_filter = quality_column.selectbox("출처 신뢰도", ["출처 신뢰도 전체", "높음", "보통", "낮음"],
                                               label_visibility="collapsed")
@@ -321,7 +352,6 @@ if page == "대시보드":
 
 elif page == "정치 대시보드":
     header("정치 대시보드", "국가별 주요 정치 일정과 출처를 확인합니다.")
-    st.caption("현재는 등록된 선거 일정입니다. 정치 뉴스 실시간 수집 기능은 아직 연결되지 않았습니다.")
     country_options = sorted(projects[projects['active']==1]['country'].unique())
     countries = st.pills('국가 선택',country_options,selection_mode='multi',key='politics_countries')
     render_political_calendar(tuple(countries or country_options))

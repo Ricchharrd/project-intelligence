@@ -28,7 +28,10 @@ class ContextTests(unittest.TestCase):
         self.assertEqual({e['country'] for e in load_events()}, countries)
         events = events_for_countries(['뉴질랜드','뉴질랜드','체코'],date(2026,10,9))
         self.assertEqual(len(events),2)
-        self.assertTrue(all(e['stale'] for e in events_for_countries(['체코'],date(2026,12,1))))
+        self.assertTrue(all(e['stale'] for e in events_for_countries(['인도네시아'],date(2026,12,1))))
+        events = events_for_countries(['뉴질랜드', '캐나다', '페루'], date(2026, 11, 29))
+        self.assertEqual(events[0]['countdown'], 'D-7')
+        self.assertEqual([e['status'] for e in events], ['confirmed', 'scheduled', 'completed', 'completed'])
         self.assertEqual(events_for_countries(['신규 국가'])[0]['countdown'],'일정 확인 필요')
 
     def test_scope_guard(self):
@@ -85,6 +88,10 @@ class ContextTests(unittest.TestCase):
                 app.run(timeout=30)
                 self.assertFalse(app.exception)
                 self.assertTrue(any('https://www.uab.gov.tr/' in e.proto.body for e in app.get('html')))
+                self.assertTrue(any('news-badge--material">중요' in e.proto.body for e in app.get('html')))
+                options = app.button_group(key='project_filter').options
+                self.assertTrue(options[0].startswith('도로·교량 | '))
+                self.assertTrue(any(option.startswith('병원 | 캐나다') for option in options))
                 self.assertFalse(any(h.value=='국가별 정치 일정' for h in app.subheader))
                 app.session_state['project_filter']=[1012,1013]
                 app.run(timeout=30)
