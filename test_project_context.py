@@ -99,6 +99,8 @@ class ContextTests(unittest.TestCase):
                 self.assertTrue(options[0].startswith('철도·메트로 | '))
                 self.assertLess(cards.index('aria-label="철도·메트로"'), cards.index('aria-label="공항"'))
                 self.assertTrue(any(option.startswith('병원 | 캐나다') for option in options))
+                self.assertEqual(app.button(key='product_up_공항').proto.icon, ':material/arrow_upward:')
+                self.assertEqual(app.button(key='product_down_공항').proto.icon, ':material/arrow_downward:')
                 app.button(key='product_up_공항').click().run(timeout=30)
                 self.assertTrue(app.button_group(key='project_filter').options[0].startswith('공항 | '))
                 reordered = "".join(e.proto.body for e in app.get('html'))

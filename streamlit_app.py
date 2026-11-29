@@ -297,9 +297,11 @@ if page == "대시보드":
         for index, product in enumerate(configured_order):
             name, up, down = st.columns([3, 1, 1], vertical_alignment="center", gap="small")
             name.write(f"{index + 1}. {product}")
-            up.button("↑", key=f"product_up_{product}", help=f"{product} 위로", disabled=index == 0,
+            up.button("", icon=":material/arrow_upward:", key=f"product_up_{product}",
+                      help=f"{product} 위로", disabled=index == 0,
                       on_click=move_product, args=(product, -1), width="stretch")
-            down.button("↓", key=f"product_down_{product}", help=f"{product} 아래로",
+            down.button("", icon=":material/arrow_downward:", key=f"product_down_{product}",
+                        help=f"{product} 아래로",
                         disabled=index == len(configured_order) - 1,
                         on_click=move_product, args=(product, 1), width="stretch")
         st.button("기본 순서로", key="reset_product_order", on_click=reset_product_order,
