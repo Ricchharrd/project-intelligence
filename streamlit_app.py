@@ -239,6 +239,8 @@ PROJECT_REGIONS = {
     "체코": "유럽", "튀르키예": "유라시아", "이집트": "북아프리카",
     "페루": "중남미", "콜롬비아": "중남미",
 }
+DEFAULT_PRODUCT_ORDER = ("철도·메트로", "공항", "병원", "도로·교량", "에너지")
+PRODUCT_ORDER_PARAM = "product_order"
 
 
 def project_product(name):
@@ -249,24 +251,59 @@ def project_product(name):
     return "기타"
 
 
+def current_product_order():
+    requested = st.query_params.get(PRODUCT_ORDER_PARAM, "").split(",")
+    if len(requested) == len(DEFAULT_PRODUCT_ORDER) and set(requested) == set(DEFAULT_PRODUCT_ORDER):
+        return tuple(requested)
+    return DEFAULT_PRODUCT_ORDER
+
+
+def reset_product_order():
+    st.query_params.pop(PRODUCT_ORDER_PARAM, None)
+
+
+def move_product(product, offset):
+    order = list(current_product_order())
+    current = order.index(product)
+    target = current + offset
+    if 0 <= target < len(order):
+        order[current], order[target] = order[target], order[current]
+        if tuple(order) == DEFAULT_PRODUCT_ORDER:
+            reset_product_order()
+        else:
+            st.query_params[PRODUCT_ORDER_PARAM] = ",".join(order)
+
+
 if page == "대시보드":
     st.title("대시보드")
     active = projects[projects["active"] == 1]
     labels = {int(r['id']): f"{r['country']} · {r['name']}" for _, r in active.iterrows()}
     products = {int(r['id']): project_product(r['name']) for _, r in active.iterrows()}
-    product_order = (*PRODUCT_KEYWORDS, "기타")
+    configured_order = current_product_order()
+    product_order = (*configured_order, "기타")
     ordered_ids = sorted(labels, key=lambda pid: (product_order.index(products[pid]), labels[pid].casefold()))
     if "project_filter" in st.session_state:
         valid = [pid for pid in st.session_state["project_filter"] if pid in labels]
         if valid != st.session_state["project_filter"]:
             st.session_state["project_filter"] = valid
     selection_count = len(st.session_state.get("project_filter", []))
-    left, quality_column, right = st.columns([2, 1, 1], vertical_alignment="center", gap="small")
+    left, order_column, quality_column, right = st.columns([2, 1, 1.25, 1], vertical_alignment="center", gap="small")
     with left.popover(f"사업 선택 · {selection_count}개" if selection_count else f"사업 선택 · 전체 {len(labels)}개", width="stretch"):
         st.button("전체 주요 업데이트", on_click=clear_project_filter)
         selected_ids = st.pills("사업 선택", ordered_ids, selection_mode="multi",
                                 format_func=lambda pid: f"{products[pid]} | {labels[pid]}", key="project_filter",
                                 label_visibility="collapsed")
+    with order_column.popover("상품 순서", width="stretch"):
+        for index, product in enumerate(configured_order):
+            name, up, down = st.columns([3, 1, 1], vertical_alignment="center", gap="small")
+            name.write(f"{index + 1}. {product}")
+            up.button("↑", key=f"product_up_{product}", help=f"{product} 위로", disabled=index == 0,
+                      on_click=move_product, args=(product, -1), width="stretch")
+            down.button("↓", key=f"product_down_{product}", help=f"{product} 아래로",
+                        disabled=index == len(configured_order) - 1,
+                        on_click=move_product, args=(product, 1), width="stretch")
+        st.button("기본 순서로", key="reset_product_order", on_click=reset_product_order,
+                  disabled=configured_order == DEFAULT_PRODUCT_ORDER)
     quality_filter = quality_column.selectbox("출처 신뢰도", ["출처 신뢰도 전체", "높음", "보통", "낮음"],
                                               label_visibility="collapsed")
     selected_ids = selected_ids or []

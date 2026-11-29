@@ -96,8 +96,17 @@ class ContextTests(unittest.TestCase):
                 self.assertNotIn('친체로 공항', cards)
                 self.assertNotIn('엘도라도 공항', cards)
                 options = app.button_group(key='project_filter').options
-                self.assertTrue(options[0].startswith('도로·교량 | '))
+                self.assertTrue(options[0].startswith('철도·메트로 | '))
+                self.assertLess(cards.index('aria-label="철도·메트로"'), cards.index('aria-label="공항"'))
                 self.assertTrue(any(option.startswith('병원 | 캐나다') for option in options))
+                app.button(key='product_up_공항').click().run(timeout=30)
+                self.assertTrue(app.button_group(key='project_filter').options[0].startswith('공항 | '))
+                reordered = "".join(e.proto.body for e in app.get('html'))
+                self.assertLess(reordered.index('aria-label="공항"'), reordered.index('aria-label="철도·메트로"'))
+                self.assertIn('product_order', app.query_params)
+                app.button(key='reset_product_order').click().run(timeout=30)
+                self.assertTrue(app.button_group(key='project_filter').options[0].startswith('철도·메트로 | '))
+                self.assertNotIn('product_order', app.query_params)
                 self.assertFalse(any(h.value=='국가별 정치 일정' for h in app.subheader))
                 app.session_state['project_filter']=[1012,1013]
                 app.run(timeout=30)
