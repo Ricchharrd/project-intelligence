@@ -18,7 +18,7 @@ from storage import create_database, news_frame, projects_frame, save_approvals,
 from storage import manual_update_remaining, claim_manual_update
 from notifications import get_alert, save_alert, smtp_ready, alert_status
 from political_events import events_for_countries
-from project_scope import visible_news, is_moravia_project
+from project_scope import visible_news
 from manual_jobs import job_state, start_job
 from weekly_updates import preferences as weekly_preferences, set_preference
 
@@ -29,7 +29,7 @@ st.markdown("""
 <style>
     .stApp { background:#f7f8fa; color:#202d3a; }
     [data-testid="stMainBlockContainer"] {
-        max-width:1120px; padding-top:2.5rem; padding-bottom:3rem;
+        max-width:1380px; padding-top:1.6rem; padding-bottom:2rem;
     }
     [data-testid="stSidebar"] {
         background:#eef1f5; border-right:1px solid #dde3eb;
@@ -64,11 +64,17 @@ st.markdown("""
     }
     [data-testid="stButton"] button { min-height:40px; border-radius:8px; }
     [data-testid="stLinkButton"] a { border-radius:7px; font-size:.85rem; }
-    .project-identity { display:flex; align-items:center; gap:12px; flex-wrap:wrap;
-        padding:4px 0 12px; margin-bottom:8px; border-bottom:1px solid #e3e9f0; }
-    .project-country { background:#dce6f2; color:#163e67; border-radius:6px;
-        padding:5px 10px; font-weight:700; font-size:.9rem; }
-    .project-name { color:#172f49; font-size:1.14rem; font-weight:750; }
+    .news-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%, 340px),1fr));
+        gap:.65rem; align-items:start; }
+    .news-card { min-width:0; padding:.8rem .95rem; background:#fff; border:1px solid #dce4ed;
+        border-radius:9px; overflow-wrap:anywhere; }
+    .news-project { color:#214c75; font-size:.82rem; font-weight:750; margin-bottom:.28rem; }
+    .news-card h3 { padding:0; margin:0 0 .3rem; line-height:1.35 !important; font-size:1rem !important; }
+    .news-card p { margin:0 0 .4rem; font-size:.88rem; line-height:1.45; color:#384858; }
+    .news-meta { font-size:.76rem; color:#506176; display:flex; flex-wrap:wrap; gap:.2rem .5rem; }
+    .news-card details { font-size:.8rem; color:#384858; margin-top:.4rem; }
+    .news-card details summary { cursor:pointer; }
+    .news-card details p { margin-top:.3rem; }
     @media (max-width:640px) {
         [data-testid="stMainBlockContainer"] { padding:1.3rem 1rem; }
     }
@@ -89,14 +95,14 @@ def email_settings():
 
 
 @st.cache_resource
-def database(schema_version=3):
+def database(schema_version=4):
     if secret("REQUIRE_DATABASE", "false").lower() == "true" and not secret("DATABASE_URL"):
         raise ValueError("DATABASE_URL required")
     return create_database(secret("DATABASE_URL") or None)
 
 
 try:
-    engine, persistent = database(schema_version=3)
+    engine, persistent = database(schema_version=4)
 except Exception:
     st.error("데이터베이스에 연결할 수 없습니다.")
     st.info("Streamlit 설정의 Secrets에서 DATABASE_URL을 확인하고 데이터베이스가 실행 중인지 확인해 주세요.")
@@ -140,25 +146,31 @@ def header(title: str, subtitle: str) -> None:
     st.caption(subtitle)
 
 
-def render_news_card(row) -> None:
-    st.subheader(clean(row["title"]))
-    st.text(clean(row["summary"]))
-    st.caption(" · ".join(clean(row[k]) for k in ["country", "topic"]))
+def news_card_html(row) -> str:
+    project = escape(f"{clean(row['country'])} · {clean(row['project_name'])}")
+    title = escape(clean(row["title"]))
+    summary = escape(clean(row["summary"]))
     url = str(row.get('source_url') or '')
-    parsed = urlparse(url)
-    st.text(f"출처: {clean(row.get('source_name')) or '미등록'}")
-    st.caption(f"발행일: {row['published_at']} · 출처 유형: {clean(row.get('source_type'))}")
-    if parsed.scheme in ('http', 'https') and parsed.hostname:
-        st.caption(f"원문 사이트: {parsed.hostname}")
-        st.link_button("기사 원문 보기", url)
-    else:
-        st.caption('원문 링크 미등록')
-    if clean(row.get("context", "")):
-        st.text(clean(row["context"]))
+    source = escape(clean(row.get("source_name")) or "출처 미등록")
+    try:
+        parsed = urlparse(url)
+        if parsed.scheme in ("http", "https") and parsed.hostname:
+            source = f'<a href="{escape(url, quote=True)}" target="_blank" rel="noopener noreferrer">{source} ↗</a>'
+    except ValueError:
+        pass
     quality = {"High": "높음", "Medium": "보통", "Low": "낮음"}.get(row["source_quality"], row["source_quality"])
     severity = {"Critical": "긴급", "Material": "중요", "Watch": "참고"}.get(row["severity"], row["severity"])
     review = "확인 전" if not row.get("verified_at") else "확인됨"
-    st.caption(f"{row['published_at']} · 출처 신뢰도 {quality} · {severity} · {review}")
+    metadata = escape(f"{row['published_at']} · {clean(row['topic'])} · {severity} · 출처 신뢰도 {quality}")
+    context = escape(clean(row.get("context", "")))
+    source_type = escape(clean(row.get("source_type", "")))
+    return (
+        f'<article class="news-card"><div class="news-project">{project}</div>'
+        f'<h3>{title}</h3><p>{summary}</p>'
+        f'<div class="news-meta"><span>{metadata}</span><span>{source}</span></div>'
+        f'<details><summary>상세</summary><p>{source_type} · {review}</p>'
+        f'{f"<p>{context}</p>" if context else ""}</details></article>'
+    )
 
 
 @st.fragment(run_every=60)
@@ -194,29 +206,26 @@ def clear_project_filter():
 
 
 if page == "대시보드":
-    header("대시보드", "주요 업데이트를 확인하거나 사업을 선택하세요.")
+    st.title("대시보드")
     active = projects[projects["active"] == 1]
     labels = {int(r['id']): f"{r['country']} · {r['name']}" for _, r in active.iterrows()}
     if "project_filter" in st.session_state:
         valid = [pid for pid in st.session_state["project_filter"] if pid in labels]
         if valid != st.session_state["project_filter"]:
             st.session_state["project_filter"] = valid
-    selected_ids = st.pills("사업 선택", list(labels), selection_mode="multi",
-                            format_func=lambda pid: labels[pid], key="project_filter")
+    selection_count = len(st.session_state.get("project_filter", []))
+    left, quality_column, right = st.columns([2, 1, 1], vertical_alignment="center", gap="small")
+    with left.popover(f"사업 선택 · {selection_count}개" if selection_count else f"사업 선택 · 전체 {len(labels)}개", width="stretch"):
+        st.button("전체 주요 업데이트", on_click=clear_project_filter)
+        selected_ids = st.pills("사업 선택", list(labels), selection_mode="multi",
+                                format_func=lambda pid: labels[pid], key="project_filter",
+                                label_visibility="collapsed")
+    quality_filter = quality_column.selectbox("출처 신뢰도", ["출처 신뢰도 전체", "높음", "보통", "낮음"],
+                                              label_visibility="collapsed")
     selected_ids = selected_ids or []
     selected = " / ".join(labels[pid] for pid in selected_ids) if selected_ids else "전체 사업"
-    st.caption("여러 사업을 함께 선택할 수 있습니다. 선택한 버튼을 다시 누르면 해제됩니다.")
     calendar_projects = active[active['id'].isin(selected_ids)]
-    if selected_ids:
-        render_political_calendar(tuple(sorted(calendar_projects['country'].unique())))
-    if any(is_moravia_project(r['name'], r['country']) for r in calendar_projects.to_dict('records')):
-        st.caption('체코 검색 범위: Moravia Gate (VRT Moravská brána). 기존 전국 단위 기사는 관리 페이지에 보존됩니다.')
-    with st.container(width=420):
-        left, right = st.columns([1.5, 1], vertical_alignment="bottom", gap="small")
-    left.button("전체 주요 업데이트", on_click=clear_project_filter, width="stretch")
     api_key, model = secret("OPENAI_API_KEY"), secret("OPENAI_MODEL")
-    st.caption("토큰이 소모되니 필요할 때만 업데이트 하십시오")
-    st.caption("최근 7일 · 사업별 중요 변화 최대 3건 · 일정·토지수용·본계약·재원 우선, 단순 부대공사 제외")
     gate_available = True
     try:
         remaining = manual_update_remaining(engine)
@@ -226,7 +235,9 @@ if page == "대시보드":
         running = False
         st.warning("업데이트 가능 시간을 확인하지 못했습니다. 기사 조회는 계속 사용할 수 있습니다. 잠시 후 다시 시도해 주세요.")
     override_secret = secret("UPDATE_OVERRIDE_PASSWORD")
-    update = right.button("업데이트 중" if running else "업데이트", type="primary", width="stretch", disabled=running or not(api_key and model) or not gate_available or (remaining > 0 and not override_secret) or active.empty)
+    update = right.button("업데이트 중" if running else "업데이트", type="primary", width="stretch",
+                          help="토큰이 소모되니 필요할 때만 업데이트 하십시오",
+                          disabled=running or not(api_key and model) or not gate_available or (remaining > 0 and not override_secret) or active.empty)
     if running:
         st.info("업데이트가 진행 중입니다. 완료될 때까지 다시 실행할 수 없습니다. 화면을 이동해도 작업은 계속됩니다.")
     @st.fragment(run_every=3)
@@ -289,27 +300,24 @@ if page == "대시보드":
     if st.session_state.get("update_results"):
         for result in st.session_state.pop("update_results"):
             st.text(result)
-    quality_filter = st.selectbox("출처 신뢰도", ["전체", "높음", "보통", "낮음"], width=220)
     quality_value = {"높음": "High", "보통": "Medium", "낮음": "Low"}.get(quality_filter)
     articles = visible_news(news[news["project_id"].isin(active["id"])])
     if not selected_ids:
         articles = articles[articles["severity"].isin(["Critical", "Material"])]
         st.subheader("주요 업데이트")
-        st.caption("전체 사업의 중요·긴급 소식 · 최신순")
     else:
         articles = articles[articles["project_id"].isin(selected_ids)]
         st.subheader(f"선택한 사업 소식 · {len(selected_ids)}개 사업")
-        st.caption("선택한 사업의 전체 소식 · 최신순")
+        st.caption(selected)
     if quality_value:
         articles = articles[articles["source_quality"] == quality_value]
     if articles.empty:
         st.info("등록된 주요 업데이트가 없습니다." if not selected_ids else "선택한 사업에 등록된 기사가 없습니다.")
-    for _, item in articles.iterrows():
-        with st.container(border=True):
-            st.markdown('<div class="project-identity"><span class="project-country">'
-                        + escape(clean(item['country'])) + '</span><span class="project-name">'
-                        + escape(clean(item['project_name'])) + '</span></div>', unsafe_allow_html=True)
-            render_news_card(item)
+    else:
+        st.html('<section class="news-grid" aria-label="사업 뉴스">'
+                + "".join(news_card_html(item) for _, item in articles.iterrows()) + "</section>")
+    if selected_ids:
+        render_political_calendar(tuple(sorted(calendar_projects['country'].unique())))
 
 elif page == "정치 대시보드":
     header("정치 대시보드", "국가별 주요 정치 일정과 출처를 확인합니다.")
@@ -411,8 +419,13 @@ elif page == "사업·기사 관리":
             published = d1.date_input("발행일", now_kst().date() if current_news is None else date.fromisoformat(str(current_news["published_at"])))
             event = d2.date_input("사건일", published if current_news is None else date.fromisoformat(str(current_news["event_date"] or current_news["published_at"])))
             t1, t2, t3 = st.columns(3)
-            source_type = t1.selectbox("출처 유형", ["정부·발주처 공식","기업 공시","전국·산업 매체","지역·전문 매체"], index=0 if current_news is None else ["정부·발주처 공식","기업 공시","전국·산업 매체","지역·전문 매체"].index(current_news["source_type"]))
-            quality = {"정부·발주처 공식":"High","기업 공시":"High","전국·산업 매체":"Medium","지역·전문 매체":"Low"}[source_type]
+            source_qualities = {"정부·발주처 공식": "High", "기업 공시": "High",
+                                "전국·산업 매체": "Medium", "당사자 공식 발표": "Medium",
+                                "지역·전문 매체": "Low"}
+            source_types = list(source_qualities)
+            source_type = t1.selectbox("출처 유형", source_types, index=0 if current_news is None
+                                       else source_types.index(current_news["source_type"]))
+            quality = source_qualities[source_type]
             topic = t2.selectbox("분류", ["사업동향","입찰·계약","금융종결","계획·인허가","공사·운영"], index=0 if current_news is None else ["사업동향","입찰·계약","금융종결","계획·인허가","공사·운영"].index(current_news["topic"]))
             severity = t3.selectbox("중요도", ["Watch","Material","Critical"], index=0 if current_news is None else ["Watch","Material","Critical"].index(current_news["severity"]))
             context = st.text_area("추가 내용", "" if current_news is None else current_news["context"])

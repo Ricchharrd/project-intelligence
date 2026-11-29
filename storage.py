@@ -9,6 +9,7 @@ from sqlalchemy import create_engine, text
 from sqlalchemy.engine import Engine
 
 from seed_data import NEWS, PROJECTS
+from november_updates import ARTICLES
 from project_scope import migrate_moravia
 
 
@@ -83,6 +84,29 @@ def bootstrap(engine: Engine) -> None:
                 (id,project_id,title,summary,source_name,source_url,published_at,event_date,topic,source_type,source_quality,severity,context,verified_at)
                 VALUES (:id,:project_id,:title,:summary,:source_name,:source_url,:published_at,:event_date,:topic,:source_type,:source_quality,:severity,:context,:verified_at)
             """), rows)
+
+        conn.execute(text("CREATE TABLE IF NOT EXISTS article_backfills (name TEXT PRIMARY KEY)"))
+        applied = conn.execute(text("""
+            INSERT INTO article_backfills (name) VALUES ('2026-11-29')
+            ON CONFLICT (name) DO NOTHING
+        """))
+        if applied.rowcount:
+            if engine.dialect.name == "postgresql":
+                conn.execute(text("LOCK TABLE news_items IN EXCLUSIVE MODE"))
+            columns = ("project_id", "published_at", "title", "summary", "source_name",
+                       "source_url", "topic", "source_type", "source_quality", "context")
+            conn.execute(text("""
+                INSERT INTO news_items
+                (id, project_id, title, summary, source_name, source_url, published_at, topic,
+                 source_type, source_quality, severity, context, verified_at)
+                SELECT (SELECT COALESCE(MAX(id), 2000) + 1 FROM news_items),
+                       :project_id, :title, :summary, :source_name, :source_url, :published_at, :topic,
+                       :source_type, :source_quality, 'Material', :context, '2026-11-29'
+                WHERE EXISTS (SELECT 1 FROM projects WHERE id=:project_id)
+                  AND NOT EXISTS (SELECT 1 FROM news_items WHERE project_id=:project_id
+                    AND REPLACE(RTRIM(source_url, '/'), '://www.', '://')
+                      = REPLACE(RTRIM(:source_url, '/'), '://www.', '://'))
+            """), [dict(zip(columns, article)) for article in ARTICLES])
 
 
 def projects_frame(engine: Engine) -> pd.DataFrame:

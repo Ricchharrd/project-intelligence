@@ -1,4 +1,5 @@
 import unittest
+from html import escape
 from unittest.mock import patch
 from datetime import date
 from pathlib import Path
@@ -6,6 +7,7 @@ from tempfile import TemporaryDirectory
 from streamlit.testing.v1 import AppTest
 from ai_pipeline import validate_candidate
 from storage import create_database, news_frame, projects_frame, save_news, save_approvals
+from project_scope import visible_news
 
 
 class DeploymentTests(unittest.TestCase):
@@ -112,26 +114,26 @@ class DeploymentTests(unittest.TestCase):
             self.assertNotIn('서비스 구조', [b.label for b in app.sidebar.button])
             self.assertEqual(len(app.sidebar.radio), 0)
             self.assertTrue(any(b.label == '업데이트' for b in app.button))
-            self.assertTrue(any('토큰이 소모되니' in c.value for c in app.caption))
+            self.assertIn('토큰이 소모되니', next(b for b in app.button if b.label == '업데이트').proto.help)
             self.assertFalse(any('판단 맥락과 원문' in e.label for e in app.expander))
             self.assertEqual(len(app.sidebar.date_input), 0)
-            stored = news_frame(engine)
+            stored = visible_news(news_frame(engine))
             expected = stored[stored['severity'].isin(['Critical', 'Material'])]
-            headlines = [s.value for s in app.subheader]
+            headlines = "".join(e.proto.body for e in app.get("html"))
             self.assertTrue(all(title in headlines for title in expected['title']))
             self.assertFalse(any(title in headlines for title in stored[stored['severity'] == 'Watch']['title']))
             # Selecting a project shows its Watch articles as well, and no other projects.
             watched = stored[stored['severity'] == 'Watch'].iloc[0]
             app.session_state['project_filter'] = [int(watched['project_id'])]
             app.run()
-            headlines = [s.value for s in app.subheader]
+            headlines = "".join(e.proto.body for e in app.get("html"))
             self.assertIn(watched['title'], headlines)
             self.assertFalse(any(title in headlines for title in stored[stored['project_id'] != watched['project_id']]['title']))
             ids = [int(pid) for pid in stored['project_id'].unique()[:2]]
             app.session_state['project_filter'] = ids
             app.run()
-            headlines = [s.value for s in app.subheader]
-            self.assertTrue(all(title in headlines for title in stored[stored['project_id'].isin(ids)]['title']))
+            headlines = "".join(e.proto.body for e in app.get("html"))
+            self.assertTrue(all(escape(title) in headlines for title in stored[stored['project_id'].isin(ids)]['title']))
             self.assertFalse(any(title in headlines for title in stored[~stored['project_id'].isin(ids)]['title']))
             next(b for b in app.button if b.label == '전체 주요 업데이트').click().run()
             self.assertEqual(app.session_state['project_filter'], [])
@@ -168,8 +170,9 @@ class DeploymentTests(unittest.TestCase):
                 app.secrets['OPENAI_API_KEY'] = 'test-only'
                 app.secrets['OPENAI_MODEL'] = 'test-only'
                 app.run(timeout=30)
-                self.assertTrue(any(t.value == '본문 테스트' for t in app.text))
-                self.assertFalse(any('<p>' in t.value for t in app.text))
+                cards = "".join(e.proto.body for e in app.get("html"))
+                self.assertIn('<p>본문 테스트</p>', cards)
+                self.assertNotIn('<p><p>', cards)
                 app.session_state['project_filter'] = [1003, 1016]
                 app.run()
                 next(b for b in app.button if b.label == '업데이트').click().run(timeout=30)

@@ -84,7 +84,7 @@ class ContextTests(unittest.TestCase):
                 app.secrets['OPENAI_MODEL']=''
                 app.run(timeout=30)
                 self.assertFalse(app.exception)
-                self.assertTrue(any(t.value.startswith('출처: ') for t in app.text))
+                self.assertTrue(any('https://www.uab.gov.tr/' in e.proto.body for e in app.get('html')))
                 self.assertFalse(any(h.value=='국가별 정치 일정' for h in app.subheader))
                 app.session_state['project_filter']=[1012,1013]
                 app.run(timeout=30)
