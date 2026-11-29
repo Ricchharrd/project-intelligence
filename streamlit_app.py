@@ -74,7 +74,10 @@ st.markdown("""
     .news-project-group { min-width:0; display:grid; gap:.45rem; }
     .news-project-group h4 { color:#214c75; font-size:.86rem; font-weight:750;
         padding:.35rem .55rem; margin:0; background:#e9eff5; border-radius:6px; overflow-wrap:anywhere; }
-    .news-card h5 { padding:0; margin:0 0 .3rem; line-height:1.35; font-size:1rem; font-weight:650; }
+    .news-card h5, .politics-card h4 { padding:0; margin:0 0 .3rem; line-height:1.35;
+        font-size:1rem; font-weight:650; }
+    .politics-country { color:#214c75; font-weight:750; font-size:.82rem; margin-bottom:.28rem; }
+    .politics-card--upcoming { border-top:3px solid #5b8fc4; }
     .news-badges { display:inline-flex; gap:.3rem; flex-wrap:wrap; vertical-align:middle; margin-inline-start:.35rem; }
     .news-badge { display:inline-block; border-radius:5px; padding:.12rem .38rem;
         background:#e4eefb; color:#234f7e; font-size:.72rem; font-weight:750; white-space:nowrap; }
@@ -157,17 +160,22 @@ def header(title: str, subtitle: str) -> None:
     st.caption(subtitle)
 
 
-def news_card_html(row) -> str:
-    title = escape(clean(row["title"]))
-    summary = escape(clean(row["summary"]))
-    url = str(row.get('source_url') or '')
-    source = escape(clean(row.get("source_name")) or "출처 미등록")
+def source_link_html(name, url) -> str:
+    source = escape(clean(name) or "출처 미등록")
+    url = str(url or "")
     try:
         parsed = urlparse(url)
         if parsed.scheme in ("http", "https") and parsed.hostname:
-            source = f'<a href="{escape(url, quote=True)}" target="_blank" rel="noopener noreferrer">{source} ↗</a>'
+            return f'<a href="{escape(url, quote=True)}" target="_blank" rel="noopener noreferrer">{source} ↗</a>'
     except ValueError:
         pass
+    return source
+
+
+def news_card_html(row) -> str:
+    title = escape(clean(row["title"]))
+    summary = escape(clean(row["summary"]))
+    source = source_link_html(row.get("source_name"), row.get("source_url"))
     quality = {"High": "높음", "Medium": "보통", "Low": "낮음"}.get(row["source_quality"], row["source_quality"])
     severity = {"Critical": "긴급", "Material": "중요", "Watch": "참고"}.get(row["severity"], row["severity"])
     review = "확인 전" if not row.get("verified_at") else "확인됨"
@@ -197,28 +205,37 @@ def project_news_html(project_id, label, cards) -> str:
 def render_political_calendar(countries):
     st.subheader('국가별 정치 일정')
     st.caption('D-day는 한국시간 기준')
-    events = events_for_countries(countries)
-    dated = [event for event in events if event['date']]
-    for event in dated[:3]:
-        st.write(f"{event['country']} · {event['title']} · {event['countdown']}")
-    if not dated:
-        st.caption('선택한 국가의 정확한 정치 일정은 확인이 필요합니다. 아래에서 이벤트 설명과 출처를 볼 수 있습니다.')
-    with st.expander('선거 일정과 설명', expanded=len(countries) <= 2):
-        for event in events:
-            with st.container(border=True):
-                st.markdown(f"**{event['country']} · {event['title']} · {event['countdown']}**")
-                if event['date']:
-                    end = event.get('end_date')
-                    st.caption('일정: ' + event['date'] + (f' ~ {end}' if end else '')
-                               + (' · 예정일' if event['status'] == 'scheduled' else ' · 공식 발표'))
-                st.text(event['description'])
-                if event['note']:
-                    st.caption(event['note'])
-                if event['source_url']:
-                    st.link_button(f"출처: {event['source_name']}", event['source_url'])
-                st.caption('자료 확인일: ' + (event['checked_at'] or '확인 필요'))
-                if event['stale']:
-                    st.warning('자료 확인 후 30일이 지났습니다. 일정 변경 여부를 다시 확인해 주세요.')
+    if not countries:
+        st.info('표시할 국가가 없습니다.')
+        return
+    groups = {'다가오는 일정': [], '공식 결과': [], '일정 확인 필요': []}
+    for event in events_for_countries(countries):
+        if event['status'] == 'completed':
+            section, tone, card_class = '공식 결과', 'watch', ''
+        elif event['date'] and '확인 필요' not in event['countdown']:
+            section, tone, card_class = '다가오는 일정', 'material', ' politics-card--upcoming'
+        else:
+            section, tone, card_class = '일정 확인 필요', 'watch', ''
+        dates = ' ~ '.join(filter(None, (event['date'], event.get('end_date'))))
+        source = source_link_html(event['source_name'], event['source_url'])
+        checked = event['checked_at'] or '확인 필요'
+        details = [event['note'], f'자료 확인일 {checked}']
+        if event['stale']:
+            details.append('자료 확인 후 30일 경과')
+        groups[section].append(
+            f'<article class="news-card politics-card{card_class}">'
+            f'<div class="politics-country">{escape(event["country"])}</div>'
+            f'<h4>{escape(event["title"])} '
+            f'<span class="news-badge news-badge--{tone}">{escape(event["countdown"])}</span></h4>'
+            f'<p>{escape(event["description"])}</p>'
+            f'<div class="news-meta"><span>{escape(dates)}</span><span>{source}</span></div>'
+            f'<details><summary>상세</summary><p>{escape(" · ".join(filter(None, details)))}</p></details></article>'
+        )
+    st.html("".join(
+        f'<section class="news-group" aria-label="{title}"><h3 class="news-group-title">{title}</h3>'
+        f'<div class="news-grid">{"".join(cards)}</div></section>'
+        for title, cards in groups.items() if cards
+    ))
 
 
 def clear_project_filter():
@@ -235,6 +252,7 @@ PRODUCT_KEYWORDS = {
 }
 DEFAULT_PRODUCT_ORDER = ("철도·메트로", "공항", "병원", "도로·교량", "에너지")
 PRODUCT_ORDER_PARAM = "product_order"
+HIDDEN_PRODUCTS_PARAM = "hidden_products"
 
 
 def project_product(name):
@@ -268,6 +286,27 @@ def move_product(product, offset):
             st.query_params[PRODUCT_ORDER_PARAM] = ",".join(order)
 
 
+def hidden_products():
+    values = st.query_params.get(HIDDEN_PRODUCTS_PARAM, "").split(",")
+    return set(values).intersection((*DEFAULT_PRODUCT_ORDER, "기타"))
+
+
+def toggle_product_visibility(product):
+    hidden = hidden_products()
+    if st.session_state[f"show_product_{product}"]:
+        hidden.discard(product)
+    else:
+        hidden.add(product)
+    if hidden:
+        st.query_params[HIDDEN_PRODUCTS_PARAM] = ",".join(sorted(hidden))
+    else:
+        show_all_products()
+
+
+def show_all_products():
+    st.query_params.pop(HIDDEN_PRODUCTS_PARAM, None)
+
+
 if page == "대시보드":
     st.title("대시보드")
     active = projects[projects["active"] == 1]
@@ -275,22 +314,28 @@ if page == "대시보드":
     products = {int(r['id']): project_product(r['name']) for _, r in active.iterrows()}
     configured_order = current_product_order()
     product_order = (*configured_order, "기타")
-    ordered_ids = sorted(labels, key=lambda pid: (product_order.index(products[pid]), labels[pid].casefold()))
+    hidden = hidden_products()
+    visible_ids = {pid for pid in labels if products[pid] not in hidden}
+    ordered_ids = sorted(visible_ids, key=lambda pid: (product_order.index(products[pid]), labels[pid].casefold()))
     if "project_filter" in st.session_state:
-        valid = [pid for pid in st.session_state["project_filter"] if pid in labels]
+        valid = [pid for pid in st.session_state["project_filter"] if pid in visible_ids]
         if valid != st.session_state["project_filter"]:
             st.session_state["project_filter"] = valid
     selection_count = len(st.session_state.get("project_filter", []))
     left, order_column, quality_column, right = st.columns([2, 1, 1.25, 1], vertical_alignment="center", gap="small")
-    with left.popover(f"사업 선택 · {selection_count}개" if selection_count else f"사업 선택 · 전체 {len(labels)}개", width="stretch"):
+    selection_label = f"사업 선택 · {selection_count}개" if selection_count else f"사업 선택 · 표시 {len(visible_ids)}개"
+    with left.popover(selection_label, width="stretch"):
         st.button("전체 주요 업데이트", on_click=clear_project_filter)
         selected_ids = st.pills("사업 선택", ordered_ids, selection_mode="multi",
                                 format_func=lambda pid: f"{products[pid]} | {labels[pid]}", key="project_filter",
                                 label_visibility="collapsed")
     with order_column.popover("상품 순서", width="stretch"):
+        st.caption("체크한 상품만 표시합니다.")
         for index, product in enumerate(configured_order):
             name, up, down = st.columns([3, 1, 1], vertical_alignment="center", gap="small")
-            name.write(f"{index + 1}. {product}")
+            key = f"show_product_{product}"
+            st.session_state[key] = product not in hidden
+            name.checkbox(product, key=key, on_change=toggle_product_visibility, args=(product,))
             up.button("", icon=":material/arrow_upward:", key=f"product_up_{product}",
                       help=f"{product} 위로", disabled=index == 0,
                       on_click=move_product, args=(product, -1), width="stretch")
@@ -298,8 +343,13 @@ if page == "대시보드":
                         help=f"{product} 아래로",
                         disabled=index == len(configured_order) - 1,
                         on_click=move_product, args=(product, 1), width="stretch")
-        st.button("기본 순서로", key="reset_product_order", on_click=reset_product_order,
-                  disabled=configured_order == DEFAULT_PRODUCT_ORDER)
+        if "기타" in products.values() or "기타" in hidden:
+            st.session_state["show_product_기타"] = "기타" not in hidden
+            st.checkbox("기타", key="show_product_기타", on_change=toggle_product_visibility, args=("기타",))
+        reset, show = st.columns(2)
+        reset.button("기본 순서로", key="reset_product_order", on_click=reset_product_order,
+                     disabled=configured_order == DEFAULT_PRODUCT_ORDER)
+        show.button("모두 표시", on_click=show_all_products, disabled=not hidden)
     quality_filter = quality_column.selectbox("출처 신뢰도", ["출처 신뢰도 전체", "높음", "보통", "낮음"],
                                               label_visibility="collapsed")
     selected_ids = selected_ids or []
@@ -349,6 +399,8 @@ if page == "대시보드":
             st.write(f"{selected} 업데이트를 실행하시겠습니까?")
             st.caption("토큰이 소모되니 필요할 때만 업데이트 하십시오")
             st.caption("최근 7일의 기사를 검색합니다. 실행 후에는 모든 사용자의 업데이트가 1시간 동안 제한됩니다.")
+            if hidden and not selected_ids:
+                st.caption("숨긴 상품도 전체 사업 업데이트에 포함됩니다.")
             if remaining:
                 st.info("관리자 비밀번호를 입력하면 이번 실행에 한해 1시간 제한을 건너뜁니다. 실행 후 제한 시간이 다시 시작됩니다.")
                 st.text_input("관리자 비밀번호", type="password", key="update_override_input")
@@ -381,7 +433,7 @@ if page == "대시보드":
         for result in st.session_state.pop("update_results"):
             st.text(result)
     quality_value = {"높음": "High", "보통": "Medium", "낮음": "Low"}.get(quality_filter)
-    articles = visible_news(news[news["project_id"].isin(active["id"])])
+    articles = visible_news(news[news["project_id"].isin(visible_ids)])
     if not selected_ids:
         articles = articles[articles["severity"].isin(["Critical", "Material"])]
         st.subheader("주요 업데이트")
@@ -391,7 +443,9 @@ if page == "대시보드":
         st.caption(selected)
     if quality_value:
         articles = articles[articles["source_quality"] == quality_value]
-    if articles.empty:
+    if not visible_ids and hidden:
+        st.info("상품 순서에서 표시할 상품을 선택하세요.")
+    elif articles.empty:
         st.info("등록된 주요 업데이트가 없습니다." if not selected_ids else "선택한 사업에 등록된 기사가 없습니다.")
     else:
         groups = {product: {} for product in product_order}
@@ -408,9 +462,12 @@ if page == "대시보드":
         render_political_calendar(tuple(sorted(calendar_projects['country'].unique())))
 
 elif page == "정치 대시보드":
-    header("정치 대시보드", "국가별 주요 정치 일정과 출처를 확인합니다.")
+    st.title("정치 대시보드")
     country_options = sorted(projects[projects['active']==1]['country'].unique())
-    countries = st.pills('국가 선택',country_options,selection_mode='multi',key='politics_countries')
+    count = len(st.session_state.get('politics_countries', []))
+    with st.popover(f'국가 선택 · {count}개' if count else f'국가 선택 · 전체 {len(country_options)}개'):
+        countries = st.pills('국가 선택', country_options, selection_mode='multi',
+                             key='politics_countries', label_visibility='collapsed')
     render_political_calendar(tuple(countries or country_options))
 
 elif page == "뉴스 기사 선택":
