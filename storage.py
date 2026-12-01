@@ -10,7 +10,7 @@ from sqlalchemy.engine import Engine
 
 from seed_data import NEWS, PROJECTS
 from november_updates import ARTICLES
-from december_updates import ARTICLES as DECEMBER_ARTICLES
+from december_updates import ARTICLES as DECEMBER_ARTICLES, ARTICLES_DEC_02
 from project_scope import migrate_moravia
 
 
@@ -87,7 +87,10 @@ def bootstrap(engine: Engine) -> None:
             """), rows)
 
         conn.execute(text("CREATE TABLE IF NOT EXISTS article_backfills (name TEXT PRIMARY KEY)"))
-        for verified_at, articles in (("2026-11-29", ARTICLES), ("2026-12-01", DECEMBER_ARTICLES)):
+        article_batches = (
+            ("2026-11-29", ARTICLES), ("2026-12-01", DECEMBER_ARTICLES), ("2026-12-02", ARTICLES_DEC_02),
+        )
+        for verified_at, articles in article_batches:
             applied = conn.execute(text("""
                 INSERT INTO article_backfills (name) VALUES (:verified_at)
                 ON CONFLICT (name) DO NOTHING

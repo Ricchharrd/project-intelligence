@@ -109,14 +109,14 @@ def email_settings():
 
 
 @st.cache_resource
-def database(schema_version=6):
+def database(schema_version=7):
     if secret("REQUIRE_DATABASE", "false").lower() == "true" and not secret("DATABASE_URL"):
         raise ValueError("DATABASE_URL required")
     return create_database(secret("DATABASE_URL") or None)
 
 
 try:
-    engine, persistent = database(schema_version=6)
+    engine, persistent = database(schema_version=7)
 except Exception:
     st.error("데이터베이스에 연결할 수 없습니다.")
     st.info("Streamlit 설정의 Secrets에서 DATABASE_URL을 확인하고 데이터베이스가 실행 중인지 확인해 주세요.")

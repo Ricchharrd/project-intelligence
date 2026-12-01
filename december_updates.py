@@ -1,4 +1,4 @@
-"""Source-checked dashboard articles verified on 1 December 2026."""
+"""Source-checked dashboard articles verified in December 2026."""
 
 ARTICLES = [
     (1004, "2026-11-30", "이집트 민간운영 협력 프로그램에서 카이로 공항 제외",
@@ -6,4 +6,12 @@ ARTICLES = [
      "이집트 내각", "https://cabinet.gov.eg/News/Details/86649",
      "사업동향", "정부·발주처 공식", "High",
      "대상 제외는 현재 발표된 IFC 협력 프로그램에 관한 것이다. 제4터미널의 조달 방식과 입찰 일정은 별도 공고를 확인해야 한다."),
+]
+
+ARTICLES_DEC_02 = [
+    (1013, "2026-12-01", "Waitematā 추가 횡단시설, NZTA 검토안에 2039년 개통 목표",
+     "12월 1일 보도에 따르면 공개된 NZTA 이사회 자료는 2030~2031년 착공, 2039년 개통을 교량·터널 공통의 가정으로 제시했다. NZTA는 터널을 권고했으며, 터널안에는 더 많은 중앙정부 재원이 필요하다고 봤다.",
+     "1News (NZTA 이사회 자료 인용)", "https://www.1news.co.nz/2026/12/01/new-auckland-harbour-tunnel-could-shut-city-park-for-seven-years/",
+     "계획·인허가", "전국·산업 매체", "Medium",
+     "5월 작성된 NZTA 검토자료의 가정이다. 정부는 별도 상세 사업성 검토를 진행 중이며 공법, 재원, 착공·개통 일정은 확정되지 않았다."),
 ]
