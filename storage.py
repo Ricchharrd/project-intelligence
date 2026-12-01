@@ -10,6 +10,7 @@ from sqlalchemy.engine import Engine
 
 from seed_data import NEWS, PROJECTS
 from november_updates import ARTICLES
+from december_updates import ARTICLES as DECEMBER_ARTICLES
 from project_scope import migrate_moravia
 
 
@@ -86,11 +87,13 @@ def bootstrap(engine: Engine) -> None:
             """), rows)
 
         conn.execute(text("CREATE TABLE IF NOT EXISTS article_backfills (name TEXT PRIMARY KEY)"))
-        applied = conn.execute(text("""
-            INSERT INTO article_backfills (name) VALUES ('2026-11-29')
-            ON CONFLICT (name) DO NOTHING
-        """))
-        if applied.rowcount:
+        for verified_at, articles in (("2026-11-29", ARTICLES), ("2026-12-01", DECEMBER_ARTICLES)):
+            applied = conn.execute(text("""
+                INSERT INTO article_backfills (name) VALUES (:verified_at)
+                ON CONFLICT (name) DO NOTHING
+            """), {"verified_at": verified_at})
+            if not applied.rowcount:
+                continue
             if engine.dialect.name == "postgresql":
                 conn.execute(text("LOCK TABLE news_items IN EXCLUSIVE MODE"))
             columns = ("project_id", "published_at", "title", "summary", "source_name",
@@ -101,12 +104,12 @@ def bootstrap(engine: Engine) -> None:
                  source_type, source_quality, severity, context, verified_at)
                 SELECT (SELECT COALESCE(MAX(id), 2000) + 1 FROM news_items),
                        :project_id, :title, :summary, :source_name, :source_url, :published_at, :topic,
-                       :source_type, :source_quality, 'Material', :context, '2026-11-29'
+                       :source_type, :source_quality, 'Material', :context, :verified_at
                 WHERE EXISTS (SELECT 1 FROM projects WHERE id=:project_id)
                   AND NOT EXISTS (SELECT 1 FROM news_items WHERE project_id=:project_id
                     AND REPLACE(RTRIM(source_url, '/'), '://www.', '://')
                       = REPLACE(RTRIM(:source_url, '/'), '://www.', '://'))
-            """), [dict(zip(columns, article)) for article in ARTICLES])
+            """), [dict(zip(columns, article), verified_at=verified_at) for article in articles])
 
         portfolio_update = conn.execute(text("""
             INSERT INTO article_backfills (name) VALUES ('portfolio-subic-airport')
