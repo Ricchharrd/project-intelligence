@@ -26,12 +26,12 @@ class ContextTests(unittest.TestCase):
         from seed_data import PROJECTS
         countries = {p[2] for p in PROJECTS}
         self.assertEqual({e['country'] for e in load_events()}, countries)
-        events = events_for_countries(['뉴질랜드','뉴질랜드','체코'],date(2026,10,9))
-        self.assertEqual(len(events),2)
+        events = events_for_countries(['뉴질랜드','뉴질랜드','체코'],date(2026,12,3))
+        self.assertEqual(len(events),3)
         self.assertTrue(all(e['stale'] for e in events_for_countries(['인도네시아'],date(2026,12,1))))
-        events = events_for_countries(['뉴질랜드', '캐나다', '페루'], date(2026, 11, 29))
-        self.assertEqual(events[0]['countdown'], 'D-7')
-        self.assertEqual([e['status'] for e in events], ['confirmed', 'scheduled', 'completed', 'completed'])
+        events = events_for_countries(['뉴질랜드', '캐나다', '페루'], date(2026, 12, 3))
+        self.assertEqual(events[0]['countdown'], 'D-1')
+        self.assertEqual([e['status'] for e in events], ['confirmed', 'confirmed', 'scheduled', 'completed', 'completed'])
         self.assertEqual(events_for_countries(['신규 국가'])[0]['countdown'],'일정 확인 필요')
 
     def test_scope_guard(self):
@@ -129,7 +129,7 @@ class ContextTests(unittest.TestCase):
                 crossing = selected_cards.split('aria-labelledby="project-news-1013">', 1)[1].split('</section>', 1)[0]
                 self.assertEqual(crossing.count('<h4'), 1)
                 self.assertGreaterEqual(crossing.count('<article class="news-card">'), 2)
-                self.assertEqual(selected_cards.count('class="politics-country">뉴질랜드'), 1)
+                self.assertEqual(selected_cards.count('class="politics-country">뉴질랜드'), 2)
                 self.assertNotIn('class="politics-country">체코', selected_cards)
                 next(b for b in app.sidebar.button if b.label=='정치 대시보드').click().run(timeout=30)
                 self.assertTrue(any(h.value=='정치 대시보드' for h in app.title))

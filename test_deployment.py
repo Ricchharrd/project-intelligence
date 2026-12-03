@@ -84,7 +84,7 @@ class DeploymentTests(unittest.TestCase):
             portfolio = projects_frame(engine)
             self.assertEqual(set(portfolio.loc[portfolio.active == 0, "id"]), {1006, 1015})
             subic = portfolio.loc[portfolio.name == "수빅 공항"].iloc[0]
-            self.assertEqual((subic.country, subic.active, subic.news_count), ("필리핀", 1, 1))
+            self.assertEqual((subic.country, subic.active, subic.news_count), ("필리핀", 1, 2))
             row = news_frame(engine).iloc[0].to_dict()
             for key in ['id', 'project_name', 'country']:
                 row.pop(key)

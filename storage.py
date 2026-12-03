@@ -10,7 +10,7 @@ from sqlalchemy.engine import Engine
 
 from seed_data import NEWS, PROJECTS
 from november_updates import ARTICLES
-from december_updates import ARTICLES as DECEMBER_ARTICLES, ARTICLES_DEC_02
+from december_updates import ARTICLES as DECEMBER_ARTICLES, ARTICLES_DEC_02, SUBIC_ARTICLE_DEC_03
 from project_scope import migrate_moravia
 
 
@@ -87,9 +87,56 @@ def bootstrap(engine: Engine) -> None:
             """), rows)
 
         conn.execute(text("CREATE TABLE IF NOT EXISTS article_backfills (name TEXT PRIMARY KEY)"))
-        article_batches = (
+        subic_lookup = text("""
+            SELECT id FROM projects WHERE country='필리핀'
+              AND (LOWER(name) IN ('수빅 공항', '수빅 국제공항', '수빅 공항 PPP',
+                                   'subic airport', 'subic international airport', 'subic bay international airport')
+                   OR LOWER(aliases) LIKE '%subic bay international airport%')
+            ORDER BY active DESC, id LIMIT 1
+        """)
+        portfolio_update = conn.execute(text("""
+            INSERT INTO article_backfills (name) VALUES ('portfolio-subic-airport')
+            ON CONFLICT (name) DO NOTHING
+        """))
+        if portfolio_update.rowcount:
+            if engine.dialect.name == "postgresql":
+                conn.execute(text("LOCK TABLE projects, news_items IN EXCLUSIVE MODE"))
+            conn.execute(text("""
+                UPDATE projects SET active=0
+                WHERE (id=1006 AND country='페루') OR (id=1015 AND country='콜롬비아')
+            """))
+            subic_id = conn.execute(subic_lookup).scalar_one_or_none()
+            if subic_id is None:
+                subic_id = conn.execute(text("SELECT COALESCE(MAX(id), 1000)+1 FROM projects")).scalar_one()
+                conn.execute(text("""
+                    INSERT INTO projects (id, name, country, aliases, active)
+                    VALUES (:id, '수빅 공항', '필리핀',
+                            'Subic International Airport; Subic Bay International Airport; SBIA; SBMA airport PPP', 1)
+                """), {"id": subic_id})
+            else:
+                conn.execute(text("UPDATE projects SET active=1 WHERE id=:id"), {"id": subic_id})
+            conn.execute(text("""
+                INSERT INTO news_items
+                (id, project_id, title, summary, source_name, source_url, published_at, event_date,
+                 topic, source_type, source_quality, severity, context, verified_at)
+                SELECT (SELECT COALESCE(MAX(id), 2000)+1 FROM news_items),
+                       :id, '수빅 국제공항 PPP 경쟁 제안서 제출 마감, 11월 26일로 변경',
+                       '수빅만 개발청(SBMA)은 공항 개량·확장·운영·유지관리 PPP의 경쟁 제안서 제출 마감과 개찰을 11월 26일로 안내했다.',
+                       'SBMA 입찰 공고', :url, '2026-10-27', '2026-11-26',
+                       '입찰·계약', '정부·발주처 공식', 'High', 'Material',
+                       '10월 27일자 입찰 공지 제9호에 따른 일정이다. 제출 현황과 낙찰 결과는 후속 공고 확인이 필요하다.',
+                       '2026-11-29'
+                WHERE NOT EXISTS (SELECT 1 FROM news_items WHERE project_id=:id AND source_url=:url)
+            """), {"id": subic_id, "url": "https://www.mysubicbay.com.ph/bids?year=2026"})
+
+        article_batches = [
             ("2026-11-29", ARTICLES), ("2026-12-01", DECEMBER_ARTICLES), ("2026-12-02", ARTICLES_DEC_02),
-        )
+        ]
+        subic_id = conn.execute(subic_lookup).scalar_one_or_none()
+        if subic_id is not None:
+            subic_active = conn.execute(text("SELECT active FROM projects WHERE id=:id"), {"id": subic_id}).scalar_one()
+            if subic_active:
+                article_batches.append(("2026-12-03", [(subic_id, *SUBIC_ARTICLE_DEC_03)]))
         for verified_at, articles in article_batches:
             applied = conn.execute(text("""
                 INSERT INTO article_backfills (name) VALUES (:verified_at)
@@ -113,47 +160,6 @@ def bootstrap(engine: Engine) -> None:
                     AND REPLACE(RTRIM(source_url, '/'), '://www.', '://')
                       = REPLACE(RTRIM(:source_url, '/'), '://www.', '://'))
             """), [dict(zip(columns, article), verified_at=verified_at) for article in articles])
-
-        portfolio_update = conn.execute(text("""
-            INSERT INTO article_backfills (name) VALUES ('portfolio-subic-airport')
-            ON CONFLICT (name) DO NOTHING
-        """))
-        if portfolio_update.rowcount:
-            if engine.dialect.name == "postgresql":
-                conn.execute(text("LOCK TABLE projects, news_items IN EXCLUSIVE MODE"))
-            conn.execute(text("""
-                UPDATE projects SET active=0
-                WHERE (id=1006 AND country='페루') OR (id=1015 AND country='콜롬비아')
-            """))
-            subic_id = conn.execute(text("""
-                SELECT id FROM projects WHERE country='필리핀'
-                  AND LOWER(name) IN ('수빅 공항', '수빅 국제공항', '수빅 공항 PPP',
-                                      'subic airport', 'subic international airport',
-                                      'subic bay international airport')
-                ORDER BY active DESC, id LIMIT 1
-            """)).scalar_one_or_none()
-            if subic_id is None:
-                subic_id = conn.execute(text("SELECT COALESCE(MAX(id), 1000)+1 FROM projects")).scalar_one()
-                conn.execute(text("""
-                    INSERT INTO projects (id, name, country, aliases, active)
-                    VALUES (:id, '수빅 공항', '필리핀',
-                            'Subic International Airport; Subic Bay International Airport; SBIA; SBMA airport PPP', 1)
-                """), {"id": subic_id})
-            else:
-                conn.execute(text("UPDATE projects SET active=1 WHERE id=:id"), {"id": subic_id})
-            conn.execute(text("""
-                INSERT INTO news_items
-                (id, project_id, title, summary, source_name, source_url, published_at, event_date,
-                 topic, source_type, source_quality, severity, context, verified_at)
-                SELECT (SELECT COALESCE(MAX(id), 2000)+1 FROM news_items),
-                       :id, '수빅 국제공항 PPP 경쟁 제안서 제출 마감, 11월 26일로 변경',
-                       '수빅만 개발청(SBMA)은 공항 개량·확장·운영·유지관리 PPP의 경쟁 제안서 제출 마감과 개찰을 11월 26일로 안내했다.',
-                       'SBMA 입찰 공고', :url, '2026-10-27', '2026-11-26',
-                       '입찰·계약', '정부·발주처 공식', 'High', 'Material',
-                       '10월 27일자 입찰 공지 제9호에 따른 일정이다. 제출 현황과 낙찰 결과는 후속 공고 확인이 필요하다.',
-                       '2026-11-29'
-                WHERE NOT EXISTS (SELECT 1 FROM news_items WHERE project_id=:id AND source_url=:url)
-            """), {"id": subic_id, "url": "https://www.mysubicbay.com.ph/bids?year=2026"})
 
 
 def projects_frame(engine: Engine) -> pd.DataFrame:

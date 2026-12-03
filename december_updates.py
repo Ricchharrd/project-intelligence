@@ -15,3 +15,12 @@ ARTICLES_DEC_02 = [
      "계획·인허가", "전국·산업 매체", "Medium",
      "5월 작성된 NZTA 검토자료의 가정이다. 정부는 별도 상세 사업성 검토를 진행 중이며 공법, 재원, 착공·개통 일정은 확정되지 않았다."),
 ]
+
+SUBIC_ARTICLE_DEC_03 = (
+    "2026-12-03", "수빅 공항 PPP 경쟁 제안 없음, 연내 낙찰 통지 전망",
+    "필리핀 PPP센터는 11월 26일 마감까지 70억 페소 규모의 수빅 공항 사업에 경쟁 제안이 접수되지 않았다고 밝혔다. 최초 제안자인 Cerberus Asia Pacific Investments에 대한 낙찰 통지는 2026년 말까지 발행될 것으로 전망했다.",
+    "The Philippine Star (PPP센터장 발언)",
+    "https://www.philstar.com/business/2026/12/03/2574181/contract-subic-airport-upgrade-awarded-yearend-ppp-center/amp/",
+    "입찰·계약", "전국·산업 매체", "Medium",
+    "경쟁 제안 미접수는 PPP센터가 확인했다. 낙찰 통지 발행 및 계약 체결은 후속 공고 확인이 필요하다.",
+)
