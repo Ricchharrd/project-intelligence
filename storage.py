@@ -10,7 +10,7 @@ from sqlalchemy.engine import Engine
 
 from seed_data import NEWS, PROJECTS
 from november_updates import ARTICLES
-from december_updates import ARTICLES as DECEMBER_ARTICLES, ARTICLES_DEC_02, SUBIC_ARTICLE_DEC_03
+from december_updates import ARTICLES as DECEMBER_ARTICLES, ARTICLES_DEC_02, ARTICLES_DEC_10, SUBIC_ARTICLE_DEC_03
 from project_scope import migrate_moravia
 
 
@@ -131,6 +131,7 @@ def bootstrap(engine: Engine) -> None:
 
         article_batches = [
             ("2026-11-29", ARTICLES), ("2026-12-01", DECEMBER_ARTICLES), ("2026-12-02", ARTICLES_DEC_02),
+            ("2026-12-10", ARTICLES_DEC_10),
         ]
         subic_id = conn.execute(subic_lookup).scalar_one_or_none()
         if subic_id is not None:

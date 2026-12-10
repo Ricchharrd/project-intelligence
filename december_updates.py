@@ -24,3 +24,12 @@ SUBIC_ARTICLE_DEC_03 = (
     "입찰·계약", "전국·산업 매체", "Medium",
     "경쟁 제안 미접수는 PPP센터가 확인했다. 낙찰 통지 발행 및 계약 체결은 후속 공고 확인이 필요하다.",
 )
+
+ARTICLES_DEC_10 = [
+    (1003, "2026-12-08", "Moravia Gate 본선, 2028년 시공사 입찰·2030년대 초 착공 전망",
+     "체코 매체 iDNES.cz는 철도청장 토마시 토트의 하원 설명을 보도하며 Moravia Gate 본선의 시공사 선정 입찰은 2028년, 착공은 2030년대 초로 전망했다. 앞서 9월 보도에서는 본선 착공 시점이 2029년으로 제시됐다.",
+     "iDNES.cz (체코 철도청장 하원 설명 보도)",
+     "https://www.idnes.cz/ekonomika/doprava/zeleznice-vrt-vysokorychlostni-sprava-zeleznic.A261207_160029_eko-doprava_cfr",
+     "계획·인허가", "전국·산업 매체", "Medium",
+     "입찰과 착공 시점은 보도에 나온 계획이다. 발주 공고와 확정 착공일은 별도 확인이 필요하다."),
+]
