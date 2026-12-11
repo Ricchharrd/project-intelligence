@@ -28,7 +28,9 @@ class ContextTests(unittest.TestCase):
         self.assertEqual({e['country'] for e in load_events()}, countries)
         events = events_for_countries(['뉴질랜드','뉴질랜드','체코'],date(2026,12,3))
         self.assertEqual(len(events),3)
-        self.assertTrue(all(e['stale'] for e in events_for_countries(['인도네시아'],date(2026,12,1))))
+        indonesia = events_for_countries(['인도네시아'], date(2026, 12, 12))
+        self.assertEqual([(e['status'], e['stale']) for e in indonesia],
+                         [('completed', False), ('unverified', True)])
         events = events_for_countries(['뉴질랜드', '캐나다', '페루'], date(2026, 12, 6))
         self.assertEqual(events[0]['countdown'], 'D-DAY')
         self.assertEqual([e['status'] for e in events], ['confirmed', 'scheduled', 'completed', 'completed', 'completed'])
