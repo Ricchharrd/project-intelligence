@@ -33,3 +33,12 @@ ARTICLES_DEC_10 = [
      "계획·인허가", "전국·산업 매체", "Medium",
      "입찰과 착공 시점은 보도에 나온 계획이다. 발주 공고와 확정 착공일은 별도 확인이 필요하다."),
 ]
+
+SUBIC_ARTICLE_DEC_16 = (
+    "2026-12-16", "수빅 국제공항 PPP, Cerberus에 낙찰 통지",
+    "수빅만 개발청(SBMA)은 12월 14일 Cerberus Asia Pacific Investments LLC에 수빅 국제공항 PPP 낙찰을 통지했다. 필리핀 PPP센터가 12월 16일 공개한 이 사업은 추정 사업비 70억 필리핀 페소 규모로, 공항 개량·확장·운영·유지관리를 포함한다.",
+    "필리핀 PPP센터 (수빅만 개발청 낙찰 통지)",
+    "https://ppp.gov.ph/project_advisories/notice-of-award-for-the-subic-international-airport-project/",
+    "입찰·계약", "정부·발주처 공식", "High",
+    "다음 단계는 계약 체결 전 요건 충족과 운영권 계약 서명이다.",
+)
