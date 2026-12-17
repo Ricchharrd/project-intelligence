@@ -31,10 +31,11 @@ class ContextTests(unittest.TestCase):
         indonesia = events_for_countries(['인도네시아'], date(2026, 12, 12))
         self.assertEqual([(e['status'], e['stale']) for e in indonesia],
                          [('completed', False), ('unverified', True)])
-        events = events_for_countries(['뉴질랜드', '캐나다', '페루'], date(2026, 12, 6))
-        self.assertEqual(events[0]['countdown'], 'D-DAY')
-        self.assertEqual([e['status'] for e in events], ['confirmed', 'scheduled', 'completed', 'completed', 'completed'])
-        self.assertEqual(events[2]['title'], '총선 2개 선거구 재검표 결과')
+        self.assertEqual(events_for_countries(['페루'], date(2026, 12, 6))[0]['countdown'], 'D-DAY')
+        events = events_for_countries(['뉴질랜드', '캐나다', '페루'], date(2026, 12, 17))
+        self.assertEqual([e['status'] for e in events], ['scheduled', 'completed', 'confirmed', 'completed', 'completed', 'completed'])
+        self.assertEqual(events[1]['title'], '모케과주 결선 당선인 공식 발표')
+        self.assertEqual(events[3]['title'], '총선 2개 선거구 재검표 결과')
         self.assertEqual(events_for_countries(['신규 국가'])[0]['countdown'],'일정 확인 필요')
 
     def test_scope_guard(self):
