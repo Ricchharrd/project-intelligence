@@ -11,7 +11,9 @@ from sqlalchemy.engine import Engine
 from seed_data import NEWS, PROJECTS
 from november_updates import ARTICLES
 from december_updates import ARTICLES as DECEMBER_ARTICLES
-from december_updates import ARTICLES_DEC_02, ARTICLES_DEC_10, SUBIC_ARTICLE_DEC_03, SUBIC_ARTICLE_DEC_16
+from december_updates import (
+    ARTICLES_DEC_02, ARTICLES_DEC_10, PHUOC_HOA_ARTICLE_DEC_26, SUBIC_ARTICLE_DEC_03, SUBIC_ARTICLE_DEC_16,
+)
 from project_scope import migrate_moravia
 
 
@@ -140,6 +142,9 @@ def bootstrap(engine: Engine) -> None:
             if subic_active:
                 article_batches.append(("2026-12-03", [(subic_id, *SUBIC_ARTICLE_DEC_03)]))
                 article_batches.append(("2026-12-16", [(subic_id, *SUBIC_ARTICLE_DEC_16)]))
+        phuoc_hoa_id = conn.execute(text("SELECT id FROM projects WHERE id=1001 AND active=1")).scalar_one_or_none()
+        if phuoc_hoa_id is not None:
+            article_batches.append(("2026-12-26", [(phuoc_hoa_id, *PHUOC_HOA_ARTICLE_DEC_26)]))
         for verified_at, articles in article_batches:
             applied = conn.execute(text("""
                 INSERT INTO article_backfills (name) VALUES (:verified_at)

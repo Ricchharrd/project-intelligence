@@ -47,7 +47,9 @@ class NewsSelectionTests(unittest.TestCase):
     def test_multi_save_and_existing_candidates_sent_to_search(self):
         with TemporaryDirectory() as folder:
             engine,_=create_database(f"sqlite:///{Path(folder)/'news.db'}")
-            before=len(news_frame(engine))
+            initial_news = news_frame(engine)
+            before = len(initial_news)
+            project_news_before = (initial_news['project_id'] == 1001).sum()
             batch={'found':True,'articles':[article(1),article(2),article(3)]}
             with patch('update_jobs.collect_update',return_value=batch) as collect:
                 result=update_project(engine,{'id':1001,'name':'사업','country':'베트남'},'test','test',date(2026,10,3),date(2026,10,9))
@@ -56,7 +58,7 @@ class NewsSelectionTests(unittest.TestCase):
                 result=update_project(engine,{'id':1001,'name':'사업','country':'베트남'},'test','test',date(2026,10,3),date(2026,10,9))
                 self.assertIn('기존 기사 제외',result)
                 self.assertEqual(len(news_frame(engine)),before+3)
-                self.assertEqual(len(collect.call_args.kwargs['existing_articles']),3)
+                self.assertEqual(len(collect.call_args.kwargs['existing_articles']), project_news_before + 3)
             engine.dispose()
 
     def test_contract_and_policy(self):
