@@ -12,7 +12,8 @@ from seed_data import NEWS, PROJECTS
 from november_updates import ARTICLES
 from december_updates import ARTICLES as DECEMBER_ARTICLES
 from december_updates import (
-    ARTICLES_DEC_02, ARTICLES_DEC_10, PHUOC_HOA_ARTICLE_DEC_26, SUBIC_ARTICLE_DEC_03, SUBIC_ARTICLE_DEC_16,
+    ARTICLES_DEC_02, ARTICLES_DEC_10, IZMIR_ARTICLE_DEC_27, PHUOC_HOA_ARTICLE_DEC_26,
+    SUBIC_ARTICLE_DEC_03, SUBIC_ARTICLE_DEC_16,
 )
 from project_scope import migrate_moravia
 
@@ -145,6 +146,9 @@ def bootstrap(engine: Engine) -> None:
         phuoc_hoa_id = conn.execute(text("SELECT id FROM projects WHERE id=1001 AND active=1")).scalar_one_or_none()
         if phuoc_hoa_id is not None:
             article_batches.append(("2026-12-26", [(phuoc_hoa_id, *PHUOC_HOA_ARTICLE_DEC_26)]))
+        izmir_id = conn.execute(text("SELECT id FROM projects WHERE id=1002 AND active=1")).scalar_one_or_none()
+        if izmir_id is not None:
+            article_batches.append(("2026-12-27", [(izmir_id, *IZMIR_ARTICLE_DEC_27)]))
         for verified_at, articles in article_batches:
             applied = conn.execute(text("""
                 INSERT INTO article_backfills (name) VALUES (:verified_at)
