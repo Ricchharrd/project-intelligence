@@ -31,7 +31,9 @@ class ContextTests(unittest.TestCase):
         indonesia = events_for_countries(['인도네시아'], date(2026, 12, 12))
         self.assertEqual([(e['status'], e['stale']) for e in indonesia],
                          [('completed', False), ('unverified', True)])
-        self.assertEqual(events_for_countries(['페루'], date(2026, 12, 6))[0]['countdown'], 'D-DAY')
+        peru_events = events_for_countries(['페루'], date(2026, 12, 31))
+        runoff = next(event for event in peru_events if event['title'] == '광역지방선거 결선')
+        self.assertEqual(runoff['countdown'], '공식 결과 발표')
         events = events_for_countries(['뉴질랜드', '캐나다', '페루'], date(2026, 12, 17))
         self.assertEqual(events[0]['status'], 'scheduled')
         peru_results = [e['title'] for e in events if e['country'] == '페루' and e['status'] == 'completed']
